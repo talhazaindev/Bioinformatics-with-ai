@@ -5,7 +5,7 @@ Analysis Job Model
 SQLAlchemy model for analysis_jobs table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, DateTime, JSON, Text, Index
+from sqlalchemy import Column, String, DateTime, JSON, Text, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,7 +18,7 @@ class AnalysisJob(Base):
     __tablename__ = "analysis_jobs"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Job information
     job_name = Column(String(255), nullable=False, index=True)

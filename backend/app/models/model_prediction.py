@@ -5,7 +5,7 @@ Model Prediction Model
 SQLAlchemy model for model_predictions table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, Float, DateTime, JSON, Index
+from sqlalchemy import Column, String, Float, DateTime, JSON, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,7 +18,7 @@ class ModelPrediction(Base):
     __tablename__ = "model_predictions"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Model information
     model_name = Column(String(255), nullable=False, index=True)

@@ -87,7 +87,7 @@ export default function BiomarkerTab() {
     : 0;
 
   // Top biomarkers
-  const topBiomarkers = geneExpression
+  const topBiomarkers = [...geneExpression]
     .sort((a, b) => (b.biomarker_score || 0) - (a.biomarker_score || 0))
     .slice(0, 10);
 
@@ -103,7 +103,7 @@ export default function BiomarkerTab() {
     if (!geneExpression || geneExpression.length === 0) return 'No biomarker data available.';
     const total = geneExpression.length;
     const significant = geneExpression.filter(g => g.p_value < 0.05).length;
-    const topGenes = geneExpression
+    const topGenes = [...geneExpression]
       .sort((a, b) => (b.biomarker_score || 0) - (a.biomarker_score || 0))
       .slice(0, 3)
       .map(g => g.gene_symbol)

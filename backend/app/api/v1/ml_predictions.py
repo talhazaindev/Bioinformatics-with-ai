@@ -11,9 +11,18 @@ import logging
 import pandas as pd
 import numpy as np
 import joblib
-import torch
+import warnings
+try:
+    import torch
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+    torch = None
 import json
 from pydantic import BaseModel
+
+# Suppress scikit-learn version warnings
+warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -73,30 +82,44 @@ def get_variant_models():
     global _variant_rf_model, _variant_nn_model, _variant_scaler
     if _variant_rf_model is None:
         try:
-            _variant_rf_model = joblib.load("models/variant_predictor_rf.joblib")
-            _variant_scaler = joblib.load("models/variant_predictor_scaler.joblib")
+            import os
+            # Get the backend directory path (go up 4 levels: v1/ -> api/ -> app/ -> backend/)
+            backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            models_dir = os.path.join(backend_dir, "models")
             
-            # Load neural network
-            class SimpleVariantNet(torch.nn.Module):
-                def __init__(self, input_dim: int):
-                    super(SimpleVariantNet, self).__init__()
-                    self.network = torch.nn.Sequential(
-                        torch.nn.Linear(input_dim, 64),
-                        torch.nn.ReLU(),
-                        torch.nn.Dropout(0.3),
-                        torch.nn.Linear(64, 32),
-                        torch.nn.ReLU(),
-                        torch.nn.Dropout(0.3),
-                        torch.nn.Linear(32, 1),
-                        torch.nn.Sigmoid()
-                    )
+            # Load models with absolute paths
+            rf_path = os.path.join(models_dir, "variant_predictor_rf.joblib")
+            scaler_path = os.path.join(models_dir, "variant_predictor_scaler.joblib")
+            nn_path = os.path.join(models_dir, "variant_predictor_nn.pth")
+            
+            _variant_rf_model = joblib.load(rf_path)
+            _variant_scaler = joblib.load(scaler_path)
+            
+            # Load neural network only if torch is available
+            if TORCH_AVAILABLE:
+                class SimpleVariantNet(torch.nn.Module):
+                    def __init__(self, input_dim: int):
+                        super(SimpleVariantNet, self).__init__()
+                        self.network = torch.nn.Sequential(
+                            torch.nn.Linear(input_dim, 64),
+                            torch.nn.ReLU(),
+                            torch.nn.Dropout(0.3),
+                            torch.nn.Linear(64, 32),
+                            torch.nn.ReLU(),
+                            torch.nn.Dropout(0.3),
+                            torch.nn.Linear(32, 1),
+                            torch.nn.Sigmoid()
+                        )
+                    
+                    def forward(self, x):
+                        return self.network(x)
                 
-                def forward(self, x):
-                    return self.network(x)
-            
-            _variant_nn_model = SimpleVariantNet(6)
-            _variant_nn_model.load_state_dict(torch.load("models/variant_predictor_nn.pth"))
-            _variant_nn_model.eval()
+                _variant_nn_model = SimpleVariantNet(6)
+                _variant_nn_model.load_state_dict(torch.load(nn_path, map_location='cpu'))
+                _variant_nn_model.eval()
+            else:
+                logger.warning("PyTorch not available, neural network model will not be loaded")
+                _variant_nn_model = None
             
             logger.info("Variant prediction models loaded successfully")
         except Exception as e:
@@ -109,7 +132,13 @@ def get_drug_response_model():
     global _drug_response_model
     if _drug_response_model is None:
         try:
-            _drug_response_model = joblib.load("models/drug_response_rf.joblib")
+            import os
+            # Get the backend directory path (go up 4 levels: v1/ -> api/ -> app/ -> backend/)
+            backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            models_dir = os.path.join(backend_dir, "models")
+            model_path = os.path.join(models_dir, "drug_response_rf.joblib")
+            
+            _drug_response_model = joblib.load(model_path)
             logger.info("Drug response prediction model loaded successfully")
         except Exception as e:
             logger.error(f"Failed to load drug response model: {e}")
@@ -121,7 +150,12 @@ def get_biomarker_model():
     global _biomarker_model
     if _biomarker_model is None:
         try:
-            _biomarker_model = joblib.load("models/biomarker_discovery_rf.joblib")
+            import os
+            # Get the backend directory path (go up 4 levels: v1/ -> api/ -> app/ -> backend/)
+            backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            models_dir = os.path.join(backend_dir, "models")
+            model_path = os.path.join(models_dir, "biomarker_discovery_rf.joblib")
+            _biomarker_model = joblib.load(model_path)
             logger.info("Biomarker discovery model loaded successfully")
         except Exception as e:
             logger.error(f"Failed to load biomarker model: {e}")
@@ -159,16 +193,20 @@ async def predict_variant_pathogenicity(request: VariantPredictionRequest):
         rf_pred = rf_model.predict(features)[0]
         rf_proba = rf_model.predict_proba(features)[0]
         
-        # Neural Network prediction
-        features_scaled = scaler.transform(features)
-        with torch.no_grad():
-            nn_output = nn_model(torch.FloatTensor(features_scaled))
-            nn_proba = nn_output.numpy()[0][0]
-            nn_pred = 1 if nn_proba > 0.5 else 0
-        
-        # Combined prediction (ensemble)
-        combined_proba = (rf_proba[1] + nn_proba) / 2
-        pathogenicity_score = combined_proba
+        # Neural Network prediction (if available)
+        if nn_model is not None and TORCH_AVAILABLE:
+            features_scaled = scaler.transform(features)
+            with torch.no_grad():
+                nn_output = nn_model(torch.FloatTensor(features_scaled))
+                nn_proba = nn_output.numpy()[0][0]
+                nn_pred = 1 if nn_proba > 0.5 else 0
+            
+            # Combined prediction (ensemble)
+            combined_proba = (rf_proba[1] + nn_proba) / 2
+            pathogenicity_score = combined_proba
+        else:
+            # Use only Random Forest if neural network is not available
+            pathogenicity_score = rf_proba[1]
         
         # Determine clinical significance
         if pathogenicity_score > 0.8:
@@ -424,11 +462,16 @@ async def batch_predict_variants(variants: List[VariantPredictionRequest]):
             
             # Make predictions
             rf_proba = rf_model.predict_proba(features)[0][1]
-            features_scaled = scaler.transform(features)
-            with torch.no_grad():
-                nn_proba = nn_model(torch.FloatTensor(features_scaled)).numpy()[0][0]
             
-            combined_proba = (rf_proba + nn_proba) / 2
+            if nn_model is not None and TORCH_AVAILABLE:
+                features_scaled = scaler.transform(features)
+                with torch.no_grad():
+                    nn_proba = nn_model(torch.FloatTensor(features_scaled)).numpy()[0][0]
+                
+                combined_proba = (rf_proba + nn_proba) / 2
+            else:
+                # Use only Random Forest if neural network is not available
+                combined_proba = rf_proba
             
             # Determine clinical significance
             if combined_proba > 0.8:

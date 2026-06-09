@@ -47,6 +47,11 @@ export const fetchGWAS = async (params = {}) => {
   return response.data;
 };
 
+export const fetchGVRepData = async (params = {}) => {
+  const response = await axios.get(`${API_URL}/api/v1/gvrep`, { params });
+  return response.data;
+};
+
 export const fetchVariantPrioritization = async (params = {}) => {
   const response = await axios.get(`${API_URL}/api/v1/variant-prioritization`, { params });
   return response.data;

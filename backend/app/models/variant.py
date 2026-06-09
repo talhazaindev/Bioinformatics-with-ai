@@ -5,7 +5,7 @@ Variant Model
 SQLAlchemy model for variants table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, Integer, Float, DateTime, JSON, ForeignKey, Index
+from sqlalchemy import Column, String, Integer, Float, DateTime, JSON, ForeignKey, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,10 +18,10 @@ class Variant(Base):
     __tablename__ = "variants"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Foreign keys
-    dataset_id = Column(String, ForeignKey("datasets.id"), nullable=False, index=True)
+    dataset_id = Column(UUID(as_uuid=True), ForeignKey("datasets.id"), nullable=False, index=True)
     
     # Genomic coordinates
     chromosome = Column(String(10), nullable=False, index=True)

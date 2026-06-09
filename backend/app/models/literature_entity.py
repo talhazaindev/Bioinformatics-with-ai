@@ -5,7 +5,7 @@ Literature Entity Model
 SQLAlchemy model for literature_entities table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, Float, DateTime, JSON, Index
+from sqlalchemy import Column, String, Float, DateTime, JSON, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,7 +18,7 @@ class LiteratureEntity(Base):
     __tablename__ = "literature_entities"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Publication information
     pmid = Column(String(20), nullable=False, index=True)

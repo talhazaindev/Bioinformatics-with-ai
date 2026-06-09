@@ -5,7 +5,7 @@ Drug Target Model
 SQLAlchemy model for drug_targets table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, Float, DateTime, Index
+from sqlalchemy import Column, String, Float, DateTime, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,7 +18,7 @@ class DrugTarget(Base):
     __tablename__ = "drug_targets"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Drug information
     drug_id = Column(String(255), nullable=False, index=True)

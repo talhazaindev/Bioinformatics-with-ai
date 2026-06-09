@@ -5,7 +5,7 @@ Gene Expression Model
 SQLAlchemy model for gene_expression table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Index
+from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,11 +18,11 @@ class GeneExpression(Base):
     __tablename__ = "gene_expression"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Foreign keys
-    dataset_id = Column(String, ForeignKey("datasets.id"), nullable=False, index=True)
-    sample_id = Column(String, ForeignKey("samples.id"), nullable=False, index=True)
+    dataset_id = Column(UUID(as_uuid=True), ForeignKey("datasets.id"), nullable=False, index=True)
+    sample_id = Column(UUID(as_uuid=True), ForeignKey("samples.id"), nullable=False, index=True)
     
     # Gene information
     gene_name = Column(String(100), nullable=False, index=True)

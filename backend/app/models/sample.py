@@ -5,7 +5,7 @@ Sample Model
 SQLAlchemy model for samples table in the genomics platform.
 """
 
-from sqlalchemy import Column, String, Integer, DateTime, JSON, ForeignKey, Index
+from sqlalchemy import Column, String, Integer, DateTime, JSON, ForeignKey, Index, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,10 +18,10 @@ class Sample(Base):
     __tablename__ = "samples"
     
     # Primary key
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     
     # Foreign keys
-    dataset_id = Column(String, ForeignKey("datasets.id"), nullable=False, index=True)
+    dataset_id = Column(UUID(as_uuid=True), ForeignKey("datasets.id"), nullable=False, index=True)
     
     # Sample identification
     sample_id = Column(String(255), nullable=False, index=True)
